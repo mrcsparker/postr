@@ -1,0 +1,8 @@
+.git
+.gitignore
+target
+.cargo/*
+!.cargo/config.toml
+Dockerfile
+docker-compose.yml
+docker-compose.yaml

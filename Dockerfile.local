@@ -1,0 +1,83 @@
+FROM postgres:17-bookworm AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV RUSTUP_HOME=/usr/local/rustup
+ENV CARGO_HOME=/usr/local/cargo
+ENV PGRX_HOME=/usr/local/pgrx
+ENV PATH=/usr/local/cargo/bin:${PATH}
+ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        clang \
+        curl \
+        git \
+        libclang-dev \
+        libssl-dev \
+        llvm-dev \
+        pkg-config \
+        postgresql-server-dev-17 \
+        ruby \
+        ruby-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl --fail --silent --show-error --location https://sh.rustup.rs \
+    | sh -s -- --profile minimal --default-toolchain 1.94.0 -y
+
+RUN rustup component add clippy rustfmt
+
+RUN cargo install --locked cargo-pgrx --version 0.17.0
+
+WORKDIR /build
+
+COPY .cargo ./ .cargo
+COPY Cargo.toml Cargo.lock postr.control README.md ./
+COPY examples ./examples
+COPY sql ./sql
+COPY src ./src
+COPY testdata ./testdata
+
+RUN mkdir -p "${PGRX_HOME}" \
+    && cargo pgrx init --pg17 /usr/bin/pg_config
+
+RUN cargo pgrx install \
+    --release \
+    --pg-config /usr/bin/pg_config \
+    --no-default-features \
+    --features pg17
+
+RUN set -eux; \
+    pkglibdir="$(pg_config --pkglibdir)"; \
+    sharedir="$(pg_config --sharedir)"; \
+    install -d "/tmp/postr-dist${pkglibdir}" "/tmp/postr-dist${sharedir}/extension"; \
+    cp "${pkglibdir}/postr.so" "/tmp/postr-dist${pkglibdir}/postr.so"; \
+    cp "${sharedir}/extension/postr.control" "/tmp/postr-dist${sharedir}/extension/postr.control"; \
+    cp "${sharedir}/extension"/postr--*.sql "/tmp/postr-dist${sharedir}/extension/"
+
+RUN chown -R postgres:postgres \
+    /build \
+    "${CARGO_HOME}" \
+    "${RUSTUP_HOME}" \
+    "${PGRX_HOME}" \
+    /usr/lib/postgresql/17/lib \
+    /usr/share/postgresql/17/extension
+RUN printf '%s\n' 'export PATH=/usr/local/cargo/bin:$PATH' > /etc/profile.d/rust-path.sh
+ENV HOME=/var/lib/postgresql
+ENV USER=postgres
+
+USER postgres
+
+FROM postgres:17-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ruby \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /tmp/postr-dist/ /
+COPY docker/initdb/010-postr.sql /docker-entrypoint-initdb.d/010-postr.sql
+
+EXPOSE 5432

@@ -1,0 +1,5 @@
+comment = 'Ruby-backed PostgreSQL functions built with pgrx'
+default_version = '0.1.0'
+module_pathname = '$libdir/postr'
+relocatable = false
+superuser = true

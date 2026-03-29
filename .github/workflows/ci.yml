@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_TERM_COLOR: always
+      PGRX_HOME: ${{ runner.temp }}/pgrx
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL apt repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ca-certificates curl gnupg
+          curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo gpg --dearmor --yes -o /usr/share/keyrings/postgresql.gpg
+          echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] http://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "${VERSION_CODENAME}")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            clang \
+            libclang-dev \
+            libssl-dev \
+            llvm-dev \
+            pkg-config \
+            postgresql-17 \
+            postgresql-server-dev-17 \
+            ruby \
+            ruby-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.94.0
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-pgrx
+        run: cargo install --locked cargo-pgrx --version 0.17.0
+
+      - name: Initialize pgrx
+        run: |
+          mkdir -p "${PGRX_HOME}"
+          cargo pgrx init --pg17 /usr/lib/postgresql/17/bin/pg_config
+
+      - name: Run strict lint checks
+        run: cargo lint
+
+      - name: Run library tests
+        run: cargo test --lib
+
+      - name: Run PostgreSQL integration tests
+        run: cargo pgrx test pg17

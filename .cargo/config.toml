@@ -1,0 +1,6 @@
+[alias]
+lint = "clippy --all-targets --no-default-features --features pg17 -- -D warnings"
+
+[target.'cfg(target_os="macos")']
+# PostgreSQL backend symbols are resolved when the extension is loaded by Postgres.
+rustflags = ["-Clink-arg=-Wl,-undefined,dynamic_lookup"]

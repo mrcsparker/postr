@@ -1,0 +1,81 @@
+[package]
+name = "postr"
+version = "0.1.0"
+edition = "2024"
+resolver = "3"
+description = "Embedded Ruby runtime support for PostgreSQL functions built with pgrx"
+license = "MIT"
+repository = "https://github.com/mrcsparker/postr"
+keywords = ["postgres", "postgresql", "ruby", "extension", "pgrx"]
+categories = ["database"]
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "pgrx_embed_postr"
+path = "src/bin/pgrx_embed.rs"
+
+[features]
+default = ["pg17"]
+pg13 = ["pgrx/pg13", "pgrx-tests/pg13"]
+pg14 = ["pgrx/pg14", "pgrx-tests/pg14"]
+pg15 = ["pgrx/pg15", "pgrx-tests/pg15"]
+pg16 = ["pgrx/pg16", "pgrx-tests/pg16"]
+pg17 = ["pgrx/pg17", "pgrx-tests/pg17"]
+pg18 = ["pgrx/pg18", "pgrx-tests/pg18"]
+pg_test = ["dep:pgrx-pg-config"]
+
+[dependencies]
+magnus = { version = "0.8.2", features = ["embed"] }
+pgrx = { version = "0.17.0", default-features = false, features = ["cshim"] }
+pgrx-pg-config = { version = "0.17.0", optional = true }
+serde_magnus = "0.10.0"
+serde_json = "1.0"
+thiserror = "2.0"
+
+[dev-dependencies]
+postgres = "0.19.10"
+pgrx-tests = "0.17.0"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+panic = "unwind"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "deny"
+unused_lifetimes = "deny"
+unused_qualifications = "deny"
+unfulfilled_lint_expectations = "deny"
+missing_docs = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+invalid_codeblock_attributes = "deny"
+bare_urls = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = 10 }
+cargo = { level = "deny", priority = 9 }
+pedantic = { level = "deny", priority = 8 }
+nursery = { level = "warn", priority = 7 }
+undocumented_unsafe_blocks = { level = "deny", priority = 11 }
+missing_errors_doc = { level = "deny", priority = 11 }
+missing_panics_doc = { level = "deny", priority = 11 }
+missing_safety_doc = { level = "deny", priority = 11 }
+panic_in_result_fn = { level = "deny", priority = 11 }
+todo = { level = "deny", priority = 11 }
+unimplemented = { level = "deny", priority = 11 }
+dbg_macro = { level = "deny", priority = 11 }
+print_stdout = { level = "deny", priority = 11 }
+print_stderr = { level = "deny", priority = 11 }
+wildcard_imports = { level = "deny", priority = 11 }
+# Transitive dependency version skew is outside this crate's direct control.
+multiple_crate_versions = { level = "allow", priority = 20 }
+module_name_repetitions = { level = "allow", priority = 20 }
+similar_names = { level = "allow", priority = 20 }
+missing_const_for_fn = { level = "allow", priority = 20 }
